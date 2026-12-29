@@ -6,7 +6,8 @@ Heroic Network is a Flask-powered marketplace for buyers and independent sellers
 ## Current MVP features
 - Buyer and seller registration with secure password hashing
 - Searchable marketplace with category filters
-- Seller dashboard and listing creation
+- Seller dashboard, listing creation, editing and deletion
+- Optional JPG, PNG and WebP listing photos (5 MB maximum)
 - Private buyer-to-seller enquiries and replies
 - Admin moderation queue for new listings
 - SQLite storage, CSRF protection and basic security headers
