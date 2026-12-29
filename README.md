@@ -15,7 +15,7 @@ Heroic Network is a Flask-powered marketplace for buyers and independent sellers
 This is an enquiry-first marketplace. It does not process payments or provide delivery, seller identity verification or dispute handling yet.
 
 ## Run locally
-Python 3.11 or 3.12 recommended.
+Use the Python version currently offered for your account in PythonAnywhere's Web tab (Python 3.13 is shown in the current setup guide).
 
 ```bash
 python -m venv .venv
@@ -37,7 +37,7 @@ Set `HEROIC_ADMIN_EMAIL` to the administrator's email **before that person regis
    ```bash
    git clone https://github.com/DE-ULTIMATE/Heroic-Network.git
    cd Heroic-Network
-   mkvirtualenv --python=/usr/bin/python3.12 heroic-network
+   mkvirtualenv --python=/usr/bin/python3.13 heroic-network
    pip install -r requirements.txt
    ```
 3. In the **Web** tab, create a Flask web app using the virtualenv above.
