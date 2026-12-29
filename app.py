@@ -201,6 +201,45 @@ def new_listing():
     return render_template("main.html", page="new_listing")
 
 
+@app.route("/listing/<int:item_id>/edit", methods=["GET", "POST"])
+@roles_required("seller", "admin")
+def edit_listing(item_id):
+    item = db.get_or_404(Listing, item_id)
+    if item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+    if request.method == "POST":
+        try:
+            price = Decimal(request.form.get("price", "0"))
+        except InvalidOperation:
+            price = Decimal("0")
+        title = (request.form.get("title") or "").strip()
+        description = (request.form.get("description") or "").strip()
+        category = request.form.get("category", "")
+        location = (request.form.get("location") or "").strip()
+        if len(title) < 4 or len(title) > 120 or len(description) < 20 or category not in CATEGORIES or price <= 0 or len(location) < 2:
+            flash("Check the title, description, category, price and location.", "error")
+        else:
+            item.title, item.description = title, description
+            item.category, item.price, item.location = category, price, location
+            item.status = "active" if current_user.role == "admin" else "pending"
+            db.session.commit()
+            flash("Listing updated." if current_user.role == "admin" else "Changes saved and sent for review.", "success")
+            return redirect(url_for("seller_dashboard"))
+    return render_template("main.html", page="edit_listing", item=item)
+
+
+@app.post("/listing/<int:item_id>/delete")
+@roles_required("seller", "admin")
+def delete_listing(item_id):
+    item = db.get_or_404(Listing, item_id)
+    if item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+    db.session.delete(item)
+    db.session.commit()
+    flash("Listing deleted.", "success")
+    return redirect(url_for("seller_dashboard"))
+
+
 @app.route("/seller")
 @roles_required("seller", "admin")
 def seller_dashboard():
