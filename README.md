@@ -1,40 +1,68 @@
 # HEROIC NETWORK
-
 **Discover · Connect · Trade**
 
 Heroic Network is a Flask-powered marketplace for buyers and independent sellers.
 
-## Source package
-
-Download **Heroic-Network-Project.zip** from the repository and extract it. The archive contains the complete Flask project, templates, responsive styling, JavaScript, dependencies and PythonAnywhere deployment guide.
-
-The application source is inside the extracted `heroic-network/` directory.
-
-## Included features
-
+## Current MVP features
 - Buyer and seller registration with secure password hashing
-- Searchable marketplace, category filters, sorting and pagination
-- Seller dashboard and listing management
-- Image uploads with validation (JPG, PNG and WebP; 5 MB maximum)
+- Searchable marketplace with category filters
+- Seller dashboard and listing creation
 - Private buyer-to-seller enquiries and replies
-- Admin listing moderation
-- CSRF protection and security headers
-- SQLite database and PythonAnywhere WSGI entry point
+- Admin moderation queue for new listings
+- SQLite storage, CSRF protection and basic security headers
+- Responsive landing page and mobile-friendly layouts
+
+This is an enquiry-first marketplace. It does not process payments or provide delivery, seller identity verification or dispute handling yet.
 
 ## Run locally
+Python 3.11 or 3.12 recommended.
 
 ```bash
-cd heroic-network
 python -m venv .venv
-# Activate the virtual environment, then:
+# Activate your environment, then:
 pip install -r requirements.txt
 python app.py
 ```
 
-Open `http://127.0.0.1:5000`.
+Open http://127.0.0.1:5000.
 
-## Deploy
+The SQLite database is created in `instance/heroic_network.db` when the app starts.
 
-Follow `heroic-network/README.md` inside the source archive for the full PythonAnywhere setup.
+## First admin account
+Set `HEROIC_ADMIN_EMAIL` to the administrator's email **before that person registers**. An account registering with that exact email receives the admin role. Keep this setting private.
 
-**Production checklist:** configure a unique `SECRET_KEY`, HTTPS and database backups before launch. This first release is enquiry-based; payment processing, seller verification and delivery workflows are not included.
+## Deploy to PythonAnywhere
+1. Open a Bash console on PythonAnywhere.
+2. Clone this repository:
+   ```bash
+   git clone https://github.com/DE-ULTIMATE/Heroic-Network.git
+   cd Heroic-Network
+   mkvirtualenv --python=/usr/bin/python3.12 heroic-network
+   pip install -r requirements.txt
+   ```
+3. In the **Web** tab, create a Flask web app using the virtualenv above.
+4. In the WSGI configuration file, use this (replace the account path and secret):
+   ```python
+   import os, sys
+   project_home = '/home/YOUR_USERNAME/Heroic-Network'
+   if project_home not in sys.path:
+       sys.path.insert(0, project_home)
+   os.environ['SECRET_KEY'] = 'USE-A-LONG-RANDOM-SECRET'
+   os.environ['COOKIE_SECURE'] = 'true'
+   # Optional: set before the chosen admin registers:
+   # os.environ['HEROIC_ADMIN_EMAIL'] = 'admin@example.com'
+   from app import app as application
+   ```
+5. Ensure the `instance/` directory is writable by your account, then reload the web app.
+6. Check `https://YOUR-DOMAIN/health`.
+
+For later updates, run `git pull` from the repository directory and reload the web app. Back up the SQLite database before making schema changes.
+
+## Production checklist
+- Use a unique secret key and HTTPS.
+- Back up the database.
+- Test with separate buyer, seller and admin accounts and fictional listings.
+- Add monitoring, rate limiting, password reset, seller verification, Terms and Privacy information before inviting the public.
+- Connect a payment provider only after deciding the marketplace's payment and refund policies. Never store raw card details.
+
+Built by DE-ULTIMATE. **Think. Code. Create. Innovate.**
