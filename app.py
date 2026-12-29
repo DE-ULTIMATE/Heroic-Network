@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timezone
+from uuid import uuid4
 from pathlib import Path
 from functools import wraps
 from decimal import Decimal, InvalidOperation
@@ -9,6 +10,7 @@ from flask_login import LoginManager, UserMixin, current_user, login_required, l
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
 from sqlalchemy import or_
 
 ROOT = Path(__file__).resolve().parent
@@ -22,7 +24,10 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
+    MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+    UPLOAD_FOLDER=str(ROOT / "static" / "uploads"),
 )
+Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
 db = SQLAlchemy(app)
 CSRFProtect(app)
 login = LoginManager(app)
@@ -55,6 +60,7 @@ class Listing(db.Model):
     category = db.Column(db.String(50), nullable=False)
     price = db.Column(db.Numeric(12, 2), nullable=False)
     location = db.Column(db.String(100), nullable=False)
+    image_filename = db.Column(db.String(180))
     status = db.Column(db.String(20), default="pending", nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     seller = db.relationship("User", backref="listings")
@@ -103,6 +109,27 @@ def security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
+
+
+def save_listing_image(upload):
+    if upload is None or not upload.filename:
+        return None
+    safe_name = secure_filename(upload.filename)
+    if "." not in safe_name:
+        raise ValueError("Choose a JPG, PNG or WebP image.")
+    extension = safe_name.rsplit(".", 1)[-1].lower()
+    if extension not in {"jpg", "jpeg", "png", "webp"}:
+        raise ValueError("Only JPG, PNG and WebP images are accepted.")
+    stored_name = f"{uuid4().hex}.{extension}"
+    upload.save(Path(app.config["UPLOAD_FOLDER"]) / stored_name)
+    return stored_name
+
+
+def remove_listing_image(filename):
+    if filename:
+        target = Path(app.config["UPLOAD_FOLDER"]) / filename
+        if target.is_file():
+            target.unlink()
 
 
 @app.route("/")
@@ -192,12 +219,18 @@ def new_listing():
         if len(title) < 4 or len(title) > 120 or len(description) < 20 or category not in CATEGORIES or price <= 0 or len(location) < 2:
             flash("Check the title, description, category, price and location.", "error")
         else:
-            item = Listing(owner_id=current_user.id, title=title, description=description, category=category,
-                          price=price, location=location, status="active" if current_user.role == "admin" else "pending")
-            db.session.add(item)
-            db.session.commit()
-            flash("Listing published." if item.status == "active" else "Listing submitted for admin review.", "success")
-            return redirect(url_for("seller_dashboard"))
+            try:
+                image_filename = save_listing_image(request.files.get("image"))
+            except ValueError as error:
+                flash(str(error), "error")
+            else:
+                item = Listing(owner_id=current_user.id, title=title, description=description, category=category,
+                              price=price, location=location, image_filename=image_filename,
+                              status="active" if current_user.role == "admin" else "pending")
+                db.session.add(item)
+                db.session.commit()
+                flash("Listing published." if item.status == "active" else "Listing submitted for admin review.", "success")
+                return redirect(url_for("seller_dashboard"))
     return render_template("main.html", page="new_listing")
 
 
@@ -219,12 +252,20 @@ def edit_listing(item_id):
         if len(title) < 4 or len(title) > 120 or len(description) < 20 or category not in CATEGORIES or price <= 0 or len(location) < 2:
             flash("Check the title, description, category, price and location.", "error")
         else:
-            item.title, item.description = title, description
-            item.category, item.price, item.location = category, price, location
-            item.status = "active" if current_user.role == "admin" else "pending"
-            db.session.commit()
-            flash("Listing updated." if current_user.role == "admin" else "Changes saved and sent for review.", "success")
-            return redirect(url_for("seller_dashboard"))
+            try:
+                image_filename = save_listing_image(request.files.get("image"))
+            except ValueError as error:
+                flash(str(error), "error")
+            else:
+                if image_filename:
+                    remove_listing_image(item.image_filename)
+                    item.image_filename = image_filename
+                item.title, item.description = title, description
+                item.category, item.price, item.location = category, price, location
+                item.status = "active" if current_user.role == "admin" else "pending"
+                db.session.commit()
+                flash("Listing updated." if current_user.role == "admin" else "Changes saved and sent for review.", "success")
+                return redirect(url_for("seller_dashboard"))
     return render_template("main.html", page="edit_listing", item=item)
 
 
@@ -234,6 +275,7 @@ def delete_listing(item_id):
     item = db.get_or_404(Listing, item_id)
     if item.owner_id != current_user.id and current_user.role != "admin":
         abort(403)
+    remove_listing_image(item.image_filename)
     db.session.delete(item)
     db.session.commit()
     flash("Listing deleted.", "success")
