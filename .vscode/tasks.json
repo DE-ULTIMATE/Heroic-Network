@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Heroic Network: install dependencies",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "pip", "install", "-r", "requirements.txt"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Heroic Network: run Flask",
+      "type": "shell",
+      "command": "python",
+      "args": ["app.py"],
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Heroic Network: run smoke tests",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+      "problemMatcher": []
+    }
+  ]
+}
